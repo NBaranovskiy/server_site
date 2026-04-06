@@ -1,0 +1,37 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<h1>📊 Dashboard</h1>
+
+<div style="margin-bottom: 20px;">
+    <button class="period-btn active" data-period="day" onclick="setPeriod('day')">📅 День</button>
+    <button class="period-btn" data-period="week" onclick="setPeriod('week')">📆 Неделя</button>
+    <button class="period-btn" data-period="month" onclick="setPeriod('month')">📊 Месяц</button>
+</div>
+
+<div id="devices" class="grid"></div>
+
+<script src="/static/app.js"></script>
+
+<style>
+.period-btn {
+    padding: 8px 16px;
+    margin-right: 10px;
+    border: 1px solid #ddd;
+    background: white;
+    cursor: pointer;
+    border-radius: 5px;
+    font-size: 14px;
+}
+.period-btn.active {
+    background: #667eea;
+    color: white;
+    border-color: #667eea;
+}
+.period-btn:hover {
+    background: #5a67d8;
+    color: white;
+}
+</style>
+
+{% endblock %}

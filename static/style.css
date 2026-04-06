@@ -1,0 +1,95 @@
+body {
+    margin: 0;
+    font-family: Arial;
+    display: flex;
+    background: #f4f6f9;
+}
+
+/* SIDEBAR */
+.sidebar {
+    width: 240px;
+    background: #1f2d3d;
+    color: white;
+    height: 100vh;
+    padding: 20px;
+}
+
+.sidebar h2 {
+    margin-bottom: 20px;
+}
+
+.sidebar a {
+    display: block;
+    color: #c2c7d0;
+    text-decoration: none;
+    margin: 10px 0;
+}
+
+.sidebar a:hover {
+    color: white;
+}
+
+/* MAIN */
+.main {
+    flex: 1;
+    padding: 20px;
+}
+
+/* GRID */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+    gap: 20px;
+}
+
+/* CARD */
+.card {
+    background: white;
+    border-radius: 12px;
+    padding: 15px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+}
+
+.dashboard-card {
+    overflow: hidden;
+}
+
+.chart-wrap {
+    position: relative;
+    height: 180px;
+}
+
+.chart-wrap canvas {
+    display: block;
+}
+
+.chart-meta {
+    margin-top: 8px;
+    font-size: 12px;
+    color: #666;
+    max-height: 36px;
+    overflow-y: auto;
+    white-space: nowrap;
+}
+
+/* STATUS */
+.status {
+    font-size: 14px;
+    margin-bottom: 10px;
+}
+
+.online { color: green; }
+.offline { color: orange; }
+
+/* TABLE */
+table {
+    width: 100%;
+    background: white;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+td, th {
+    padding: 10px;
+    border-bottom: 1px solid #eee;
+}

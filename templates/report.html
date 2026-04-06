@@ -1,0 +1,276 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<h1>📈 Производственный отчет</h1>
+
+<!-- ПАНЕЛЬ УПРАВЛЕНИЯ -->
+<div style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); margin-bottom: 20px; display: flex; gap: 20px; align-items: center; flex-wrap: wrap;">
+    <div>
+        <label><strong>Оборудование:</strong></label><br>
+        <select id="deviceSelect" onchange="loadReport()" style="padding: 8px; border-radius: 5px; min-width: 200px;">
+            <option value="">-- Выберите --</option>
+        </select>
+    </div>
+
+    <div>
+        <label><strong>Период:</strong></label><br>
+        <select id="periodSelect" onchange="loadReport()" style="padding: 8px; border-radius: 5px;">
+            <option value="86400">Смена (24 часа)</option>
+            <option value="604800">Неделя</option>
+            <option value="2592000">Месяц</option>
+        </select>
+    </div>
+
+    <div style="margin-left: auto;">
+        <button onclick="exportToExcel()" style="background: #28a745; color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; font-weight: bold;">
+            💾 Скачать полный отчет (Excel)
+        </button>
+    </div>
+</div>
+
+<div id="reportContent" style="display: none;">
+
+    <!-- KPI КАРТОЧКИ (Верхний уровень) -->
+    <div class="grid" style="margin-bottom: 20px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
+        <div style="background: white; padding: 20px; border-radius: 8px; text-align: center; border-left: 5px solid #1E90FF; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+            <h4 style="margin: 0; color: #666; font-weight: normal;">OEE (Эффективность)</h4>
+            <div id="kpiEfficiency" style="font-size: 28px; font-weight: bold; margin-top: 10px;">0%</div>
+        </div>
+        <div style="background: white; padding: 20px; border-radius: 8px; text-align: center; border-left: 5px solid #28a745; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+            <h4 style="margin: 0; color: #666; font-weight: normal;">Чистое время работы</h4>
+            <div id="kpiWork" style="font-size: 28px; font-weight: bold; margin-top: 10px;">0ч 0м</div>
+        </div>
+        <div style="background: white; padding: 20px; border-radius: 8px; text-align: center; border-left: 5px solid #dc3545; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+            <h4 style="margin: 0; color: #666; font-weight: normal;">Время простоев</h4>
+            <div id="kpiIdle" style="font-size: 28px; font-weight: bold; margin-top: 10px;">0ч 0м</div>
+        </div>
+        <div style="background: white; padding: 20px; border-radius: 8px; text-align: center; border-left: 5px solid #ffc107; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+            <h4 style="margin: 0; color: #666; font-weight: normal;">Количество остановок</h4>
+            <div id="kpiStops" style="font-size: 28px; font-weight: bold; margin-top: 10px;">0</div>
+        </div>
+    </div>
+
+    <!-- ВТОРОЙ РЯД КАРТОЧЕК (ПРОДУКЦИЯ) -->
+    <div class="grid" style="margin-bottom: 20px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
+        <div style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+            <h3 style="margin-top: 0; color: #333;">🏭 Выработка по каналам</h3>
+            <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
+                <thead>
+                    <tr style="border-bottom: 2px solid #eee; text-align: left;">
+                        <th style="padding: 8px 0;">Датчик (Канал)</th>
+                        <th style="padding: 8px 0;">Произведено</th>
+                        <th style="padding: 8px 0;">Цель</th>
+                    </tr>
+                </thead>
+                <tbody id="channelsTableBody">
+                    <!-- Данные датчиков загрузятся сюда -->
+                </tbody>
+            </table>
+        </div>
+
+        <div style="background: white; padding: 20px; border-radius: 8px; display: flex; flex-direction: column; justify-content: center; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+            <h4 style="margin: 0; color: #666; font-weight: normal;">Средняя производительность</h4>
+            <div id="kpiSpeed" style="font-size: 36px; font-weight: bold; color: #1E90FF; margin-top: 10px;">0 / час</div>
+            <div style="font-size: 12px; color: #999; margin-top: 5px;">(По главному каналу)</div>
+        </div>
+    </div>
+
+    <!-- ГРАФИКИ -->
+    <div style="display: flex; gap: 20px; flex-wrap: wrap;">
+        <div style="background: white; padding: 20px; border-radius: 8px; width: 300px; flex-grow: 1; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+            <h4 style="text-align: center; margin-top: 0;">Распределение времени</h4>
+            <div style="height: 250px; position: relative;"><canvas id="pieChart"></canvas></div>
+        </div>
+
+        <div style="background: white; padding: 20px; border-radius: 8px; flex-grow: 3; min-width: 500px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+            <h4 style="text-align: center; margin-top: 0;">Таймлайн активности</h4>
+            <div style="height: 250px; position: relative;"><canvas id="timelineChart"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<script>
+const STATUS_META = {
+    1: {name: "Работа", color: "#28a745", yIndex: 3},
+    2: {name: "Простой", color: "#dc3545", yIndex: 1},
+    3: {name: "Наладка", color: "#ffc107", yIndex: 2},
+};
+
+let pieChartObj = null;
+let timelineChartObj = null;
+let currentTimelineData = [];
+let currentChannelsData = [];
+let kpiData = {};
+
+fetch('/api/devices').then(r => r.json()).then(devices => {
+    const select = document.getElementById('deviceSelect');
+    devices.forEach(d => { select.innerHTML += `<option value="${d.id}">${d.name} (ID ${d.id})</option>`; });
+});
+
+function formatTime(seconds) {
+    if (seconds === 0) return "0м";
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    if (h > 0) return `${h}ч ${m}м`;
+    return `${m}м`;
+}
+
+function loadReport() {
+    const deviceId = document.getElementById('deviceSelect').value;
+    const periodSec = document.getElementById('periodSelect').value;
+
+    if (!deviceId) {
+        document.getElementById('reportContent').style.display = 'none';
+        return;
+    }
+
+    document.getElementById('reportContent').style.display = 'block';
+
+    Promise.all([
+        fetch(`/api/report/${deviceId}/${periodSec}`).then(r => r.json()),
+        fetch(`/api/report_timeline/${deviceId}/${periodSec}`).then(r => r.json()),
+        fetch(`/api/report_channels/${deviceId}/${periodSec}`).then(r => r.json())
+    ]).then(([sums, timeline, channels]) => {
+
+        currentTimelineData = timeline;
+        currentChannelsData = channels;
+
+        // 1. ВРЕМЯ И ПРОСТОИ
+        let workSec = 0, idleSec = 0, setupSec = 0, stopCount = 0;
+        sums.forEach(row => {
+            if (row[0] === 1) workSec = row[1];
+            if (row[0] === 2) idleSec = row[1];
+            if (row[0] === 3) setupSec = row[1];
+        });
+
+        const totalSec = workSec + idleSec + setupSec;
+        let efficiency = totalSec > 0 ? Math.round((workSec / totalSec) * 100) : 0;
+
+        // Считаем количество остановок (переход из "работы" в "простой" или "наладку")
+        for (let i = 1; i < timeline.length; i++) {
+            if (timeline[i-1].status_id === 1 && timeline[i].status_id !== 1) {
+                stopCount++;
+            }
+        }
+
+        document.getElementById('kpiEfficiency').textContent = `${efficiency}%`;
+        document.getElementById('kpiEfficiency').style.color = efficiency > 75 ? '#28a745' : (efficiency > 50 ? '#ffc107' : '#dc3545');
+        document.getElementById('kpiWork').textContent = formatTime(workSec);
+        document.getElementById('kpiIdle').textContent = formatTime(idleSec);
+        document.getElementById('kpiStops').textContent = stopCount;
+
+        // 2. ВЫРАБОТКА ПО КАНАЛАМ
+        let channelsHtml = '';
+        let mainChannelTotal = 0;
+        let mainChannelUnit = '';
+
+        if (channels.length === 0) {
+            channelsHtml = '<tr><td colspan="3" style="padding:10px 0; color:#dc3545;">Нет данных с датчиков</td></tr>';
+        } else {
+            channels.forEach((ch, idx) => {
+                if (idx === 0) {
+                    mainChannelTotal = ch.total;
+                    mainChannelUnit = ch.unit;
+                }
+                let targetText = ch.target > 0 ? `${ch.target} ${ch.unit}` : '-';
+                channelsHtml += `
+                    <tr style="border-bottom: 1px solid #f8f9fa;">
+                        <td style="padding: 10px 0;"><strong>${ch.name}</strong></td>
+                        <td style="padding: 10px 0; color: #1E90FF; font-weight:bold;">${ch.total} ${ch.unit}</td>
+                        <td style="padding: 10px 0; color: #666;">${targetText}</td>
+                    </tr>
+                `;
+            });
+        }
+        document.getElementById('channelsTableBody').innerHTML = channelsHtml;
+
+        // 3. ПРОИЗВОДИТЕЛЬНОСТЬ (Штук в час)
+        let speed = 0;
+        if (workSec > 0 && mainChannelTotal > 0) {
+            speed = Math.round(mainChannelTotal / (workSec / 3600)); // Выработка делим на часы работы
+        }
+        document.getElementById('kpiSpeed').textContent = `${speed} ${mainChannelUnit} / час`;
+
+        // Сохраняем данные для Excel
+        kpiData = { workSec, idleSec, efficiency, stopCount, speed, mainChannelUnit };
+
+        // 4. КРУГОВАЯ ДИАГРАММА
+        const pieCtx = document.getElementById('pieChart').getContext('2d');
+        if (pieChartObj) pieChartObj.destroy();
+        pieChartObj = new Chart(pieCtx, {
+            type: "doughnut",
+            data: {
+                labels: [STATUS_META[1].name, STATUS_META[2].name, STATUS_META[3].name],
+                datasets: [{ data: [workSec, idleSec, setupSec], backgroundColor: [STATUS_META[1].color, STATUS_META[2].color, STATUS_META[3].color] }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+
+        // 5. ТАЙМЛАЙН АКТИВНОСТИ
+        const timelineDataPoints = [];
+        timeline.forEach(log => {
+            const meta = STATUS_META[log.status_id] || STATUS_META[2];
+            timelineDataPoints.push({ x: log.start_time * 1000, y: meta.yIndex });
+            timelineDataPoints.push({ x: log.end_time * 1000, y: meta.yIndex });
+        });
+
+        const timeCtx = document.getElementById('timelineChart').getContext('2d');
+        if (timelineChartObj) timelineChartObj.destroy();
+        timelineChartObj = new Chart(timeCtx, {
+            type: 'line',
+            data: { datasets: [{ label: 'Статус', data: timelineDataPoints, borderColor: '#1E90FF', borderWidth: 2, stepped: true, pointRadius: 0, fill: true, backgroundColor: 'rgba(30, 144, 255, 0.1)' }] },
+            options: {
+                responsive: true, maintainAspectRatio: false, animation: false,
+                scales: {
+                    x: { type: 'linear', ticks: { callback: function(value) { return new Date(value).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}); } } },
+                    y: { min: 0, max: 4, ticks: { stepSize: 1, callback: function(value) { if (value === 3) return "Работа"; if (value === 2) return "Наладка"; if (value === 1) return "Простой"; return ""; } } }
+                },
+                plugins: { legend: { display: false }, tooltip: { callbacks: { title: (ctx) => new Date(ctx[0].parsed.x).toLocaleString(), label: (ctx) => { if (ctx.parsed.y === 3) return "Статус: Работа"; if (ctx.parsed.y === 2) return "Статус: Наладка"; if (ctx.parsed.y === 1) return "Статус: Простой"; return ""; } } } }
+            }
+        });
+    });
+}
+
+// 6. УМНЫЙ ЭКСПОРТ В EXCEL
+function exportToExcel() {
+    if (currentTimelineData.length === 0) { alert("Нет данных для выгрузки!"); return; }
+    const deviceName = document.getElementById('deviceSelect').options[document.getElementById('deviceSelect').selectedIndex].text;
+
+    let csvContent = "\uFEFF";
+
+    // БЛОК 1: Итоги
+    csvContent += `ОТЧЕТ ПО ОБОРУДОВАНИЮ:;"${deviceName}"\n`;
+    csvContent += `Эффективность (OEE);${kpiData.efficiency}%\n`;
+    csvContent += `Время работы;${formatTime(kpiData.workSec)}\n`;
+    csvContent += `Время простоев;${formatTime(kpiData.idleSec)}\n`;
+    csvContent += `Количество остановок;${kpiData.stopCount}\n`;
+    csvContent += `Средняя скорость;${kpiData.speed} ${kpiData.mainChannelUnit}/час\n\n`;
+
+    // БЛОК 2: Выработка по датчикам
+    csvContent += "ВЫРАБОТКА ПО ДАТЧИКАМ\n";
+    csvContent += "Датчик;Произведено;Цель\n";
+    currentChannelsData.forEach(ch => { csvContent += `"${ch.name}";${ch.total} ${ch.unit};${ch.target > 0 ? ch.target : '-'}\n`; });
+    csvContent += "\n";
+
+    // БЛОК 3: Детальный лог
+    csvContent += "ДЕТАЛЬНАЯ ИСТОРИЯ РАБОТЫ И ПРОСТОЕВ\n";
+    csvContent += "Статус;Время начала;Время окончания;Длительность (сек)\n";
+    currentTimelineData.forEach(log => {
+        const statusName = STATUS_META[log.status_id] ? STATUS_META[log.status_id].name : "Неизвестно";
+        const startStr = new Date(log.start_time * 1000).toLocaleString().replace(',', '');
+        const endStr = new Date(log.end_time * 1000).toLocaleString().replace(',', '');
+        const duration = log.end_time - log.start_time;
+        csvContent += `"${statusName}";"${startStr}";"${endStr}";${duration}\n`;
+    });
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `Отчет_${deviceName}_${new Date().toISOString().slice(0,10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+</script>
+
+{% endblock %}

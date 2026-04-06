@@ -1,0 +1,372 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<h1>⚙ Настройка устройства</h1>
+
+<label>Название</label><br>
+<input id="name"><br><br>
+
+<label>Версия скрипта</label><br>
+<input id="script_version"><br><br>
+
+<label>Период (сек)</label><br>
+<input id="period" type="number"><br><br>
+
+<label>Сортировка (по умолчанию 0)</label><br>
+<input id="sort_order" type="number" value="0"><br><br>
+
+<label><input id="work_by_schedule" type="checkbox" checked> С расписанием работ.</label><br>
+<label><input id="user_work_scheme" type="checkbox"> С пользовательской схемой работ.</label><br>
+<label><input id="use_formula" type="checkbox"> Использовать формулу для расчета.</label><br>
+<label><input id="operator_can_schedule" type="checkbox" checked> Оператор может создавать расписание работ.</label><br><br>
+
+<label>Стратегия</label><br>
+<select id="status_strategy">
+    <option value="max">Max</option>
+    <option value="min">Min</option>
+    <option value="avg">Avg</option>
+</select><br><br>
+
+<hr>
+
+<h3>📅 Режим работы</h3>
+
+<div>
+    <label><input type="radio" name="schedule_mode" value="always" checked> Работает всегда (24/7)</label><br>
+    <label><input type="radio" name="schedule_mode" value="work_hours"> Только в рабочие часы (Пн-Пт 9-18)</label><br>
+    <label><input type="radio" name="schedule_mode" value="custom"> Пользовательское расписание</label>
+</div>
+
+<div id="customSchedulePanel" style="display:none; margin-top:15px;">
+    <h4>Настройка расписания</h4>
+    <div id="scheduleDays"></div>
+    <button type="button" onclick="addScheduleDay()" style="margin-top:10px;">➕ Добавить особый день</button>
+</div>
+
+<hr>
+
+<h2>📡 Каналы</h2>
+
+<button id="addChannelBtn" onclick="addChannel()">➕ Добавить канал</button>
+
+<table style="width:100%; margin-top:10px;">
+    <thead>
+        <tr><th>Канал</th><th>Название</th><th>Измерение</th><th>Множитель</th><th>Цель/день</th><th>Цвет</th><th>Высота Y</th><th></th></tr>
+    </thead>
+    <tbody id="channels"></tbody>
+</table>
+
+<div style="margin-top:20px;">
+    <button onclick="save()">💾 Сохранить устройство</button>
+</div>
+
+<script>
+const pathParts = location.pathname.split("/").filter(Boolean)
+let id = pathParts[pathParts.length - 1] || "new"
+const MEASURE_OPTIONS = ["м", "см", "мм", "шт", "сек.", "мин.", "час.", "°C", "%", "кПа"]
+let scheduleData = []
+
+function esc(v) {
+    return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+}
+
+function renderMeasureInput(channelId, current) {
+    const value = current ?? ""
+    const listId = `measure-options-${channelId}`
+    const optionsHtml = MEASURE_OPTIONS.map(opt => `<option value="${esc(opt)}"></option>`).join("")
+    return `<input value="${esc(value)}" list="${listId}" onchange="upd(${channelId}, this)"><datalist id="${listId}">${optionsHtml}</datalist>`
+}
+
+function loadDevice() {
+    if (id === "new") {
+        document.getElementById("addChannelBtn").disabled = true
+        document.getElementById("channels").innerHTML = ""
+        return
+    }
+
+    fetch('/api/device/' + id)
+        .then(r => r.json())
+        .then(d => {
+            document.getElementById('name').value = d.name || ''
+            document.getElementById('period').value = d.period || ''
+            document.getElementById('script_version').value = d.script_version || ""
+            document.getElementById('sort_order').value = d.sort_order ?? 0
+            document.getElementById('work_by_schedule').checked = !!d.work_by_schedule
+            document.getElementById('user_work_scheme').checked = !!d.user_work_scheme
+            document.getElementById('use_formula').checked = !!d.use_formula
+            document.getElementById('operator_can_schedule').checked = !!d.operator_can_schedule
+            document.getElementById('status_strategy').value = d.status_strategy || "max"
+
+            // Режим расписания
+            const scheduleMode = d.schedule_mode || "always"
+            document.querySelectorAll('input[name="schedule_mode"]').forEach(radio => {
+                if (radio.value === scheduleMode) radio.checked = true
+            })
+            document.getElementById('customSchedulePanel').style.display = scheduleMode === 'custom' ? 'block' : 'none'
+        })
+    loadChannels()
+    loadSchedule()
+}
+
+function loadChannels() {
+    if (id === "new") return
+    fetch('/api/channels/' + id)
+        .then(r => r.json())
+        .then(data => {
+            let html = ""
+            data.forEach(c => {
+                html += `
+                    <tr>
+                        <td>${c.id}</td>
+                        <td><input class="ch-name" value="${c.name ?? ''}" onchange="upd(${c.id}, this)"></td>
+                        <td>${renderMeasureInput(c.id, c.measure ?? c.unit ?? '')}</td>
+                        <td><input class="ch-multiplier" type="number" step="0.01" value="${c.multiplier ?? 1}" onchange="upd(${c.id}, this)"></td>
+                        <td><input class="ch-target" type="number" step="0.01" value="${c.target_value ?? 0}" onchange="upd(${c.id}, this)"></td>
+                        <td><input class="ch-color" type="color" value="${c.color ?? '#3e95cd'}" onchange="upd(${c.id}, this)" style="cursor: pointer; height: 35px;"></td>
+                        <td><input class="ch-height" type="number" step="0.01" value="${c.height ?? 150}" onchange="upd(${c.id}, this)"></td>
+                        <td><button onclick="delCh(${c.id})">🗑</button></td>
+                    </tr>
+                `
+            })
+            document.getElementById("channels").innerHTML = html
+        })
+}
+
+function loadSchedule() {
+    if (id === "new") return
+    fetch(`/api/device/${id}/schedule`)
+        .then(r => r.json())
+        .then(data => {
+            scheduleData = data
+            renderSchedulePanel()
+        })
+}
+
+function renderSchedulePanel() {
+    const container = document.getElementById('scheduleDays')
+    if (!container) return
+
+    const weekDays = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье']
+    let html = '<table style="width:100%; border-collapse:collapse;">'
+    html += '<thead><tr style="background:#f0f0f0;"><th>День</th><th>Начало</th><th>Конец</th><th>Активно</th><th></th></tr></thead><tbody>'
+
+    for (let i = 0; i < 7; i++) {
+        const existing = scheduleData.find(s => s.day_of_week === i)
+        html += `
+            <tr>
+                <td><strong>${weekDays[i]}</strong></td>
+                <td><input type="time" id="start_${i}" value="${existing?.start_time || '09:00'}" ${!existing?.is_active ? 'disabled' : ''}></td>
+                <td><input type="time" id="end_${i}" value="${existing?.end_time || '18:00'}" ${!existing?.is_active ? 'disabled' : ''}></td>
+                <td><input type="checkbox" id="active_${i}" ${existing?.is_active !== false ? 'checked' : ''} onchange="toggleScheduleDay(${i})"></td>
+                <td><button onclick="removeScheduleDay(${i})">✖</button></td>
+            </tr>
+        `
+    }
+
+    const specialDates = scheduleData.filter(s => s.date)
+    specialDates.forEach((sd, idx) => {
+        html += `
+            <tr style="background:#f9f9f9;">
+                <td><input type="date" id="special_date_${idx}" value="${sd.date}"></td>
+                <td><input type="time" id="special_start_${idx}" value="${sd.start_time}"></td>
+                <td><input type="time" id="special_end_${idx}" value="${sd.end_time}"></td>
+                <td><input type="checkbox" id="special_active_${idx}" ${sd.is_active ? 'checked' : ''}></td>
+                <td><button onclick="removeSpecialDate(${idx})">✖</button></td>
+            </tr>
+        `
+    })
+
+    html += '</tbody></table>'
+    container.innerHTML = html
+}
+
+function toggleScheduleDay(day) {
+    const startInput = document.getElementById(`start_${day}`)
+    const endInput = document.getElementById(`end_${day}`)
+    const activeCheck = document.getElementById(`active_${day}`)
+    if (startInput && endInput) {
+        startInput.disabled = !activeCheck.checked
+        endInput.disabled = !activeCheck.checked
+    }
+}
+
+function addScheduleDay() {
+    scheduleData.push({
+        day_of_week: null,
+        date: new Date().toISOString().split('T')[0],
+        start_time: "09:00",
+        end_time: "18:00",
+        is_active: true
+    })
+    renderSchedulePanel()
+}
+
+function removeScheduleDay(day) {
+    scheduleData = scheduleData.filter(s => s.day_of_week !== day)
+    renderSchedulePanel()
+}
+
+function removeSpecialDate(idx) {
+    const specials = scheduleData.filter(s => s.date)
+    specials.splice(idx, 1)
+    scheduleData = scheduleData.filter(s => !s.date).concat(specials)
+    renderSchedulePanel()
+}
+
+function saveSchedule() {
+    if (id === "new") return Promise.resolve()
+
+    const schedules = []
+    for (let i = 0; i < 7; i++) {
+        const startInput = document.getElementById(`start_${i}`)
+        const endInput = document.getElementById(`end_${i}`)
+        const activeCheck = document.getElementById(`active_${i}`)
+        if (startInput && endInput) {
+            schedules.push({
+                day_of_week: i,
+                start_time: startInput.value,
+                end_time: endInput.value,
+                is_active: activeCheck.checked
+            })
+        }
+    }
+
+    const specials = scheduleData.filter(s => s.date)
+    specials.forEach((sd, idx) => {
+        const dateInput = document.getElementById(`special_date_${idx}`)
+        const startInput = document.getElementById(`special_start_${idx}`)
+        const endInput = document.getElementById(`special_end_${idx}`)
+        const activeCheck = document.getElementById(`special_active_${idx}`)
+        if (dateInput && startInput) {
+            schedules.push({
+                date: dateInput.value,
+                start_time: startInput.value,
+                end_time: endInput.value,
+                is_active: activeCheck.checked
+            })
+        }
+    })
+
+    return fetch(`/api/device/${id}/schedule`, {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(schedules)
+    })
+}
+
+function addChannel() {
+    if (id === "new") return
+    fetch('/api/channel', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            device_id: id,
+            name: 'Новый канал',
+            unit: '',
+            measure: '',
+            multiplier: 1,
+            target_value: 0,
+            color: '#3e95cd',
+            height: 150
+        })
+    }).then(() => loadChannels())
+}
+
+function upd(id, el) {
+    let row = el.closest("tr")
+    if (!row) return
+    let nameInput = row.querySelector(".ch-name")
+    let measureInput = row.querySelector('input[list^="measure-options-"]')
+    let multiplierInput = row.querySelector(".ch-multiplier")
+    let targetInput = row.querySelector(".ch-target")
+    let colorInput = row.querySelector(".ch-color")
+    let heightInput = row.querySelector(".ch-height")
+
+    fetch('/api/channel/' + id, {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            name: nameInput ? nameInput.value : "",
+            unit: measureInput ? measureInput.value : "",
+            measure: measureInput ? measureInput.value : "",
+            multiplier: Number(multiplierInput ? multiplierInput.value : 1),
+            target_value: Number(targetInput ? targetInput.value : 0),
+            color: colorInput ? colorInput.value : "#3e95cd",
+            height: Number(heightInput ? heightInput.value : 150)
+        })
+    })
+}
+
+function delCh(id) {
+    if (confirm("Удалить канал?")) {
+        fetch('/api/channel/' + id, {method: 'DELETE'}).then(() => loadChannels())
+    }
+}
+
+function save() {
+    const scheduleMode = document.querySelector('input[name="schedule_mode"]:checked').value
+
+    let data = {
+        name: document.getElementById('name').value,
+        script_version: document.getElementById('script_version').value,
+        period: Number(document.getElementById('period').value || 5),
+        sort_order: Number(document.getElementById('sort_order').value || 0),
+        work_by_schedule: document.getElementById('work_by_schedule').checked,
+        user_work_scheme: document.getElementById('user_work_scheme').checked,
+        use_formula: document.getElementById('use_formula').checked,
+        operator_can_schedule: document.getElementById('operator_can_schedule').checked,
+        status_strategy: document.getElementById('status_strategy').value,
+        schedule_mode: scheduleMode
+    }
+
+    const url = id === "new" ? '/api/device' : '/api/device/' + id
+    const method = id === "new" ? 'POST' : 'PUT'
+
+    fetch(url, {
+        method: method,
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    }).then(res => res.json()).then(result => {
+        if (id === "new" && result.id) {
+            id = result.id
+        }
+        return saveSchedule()
+    }).then(() => {
+        location.href = "/devices"
+    }).catch(err => {
+        console.error('Ошибка:', err)
+        alert('Ошибка при сохранении')
+    })
+}
+
+// Обработчик переключения режима расписания
+document.querySelectorAll('input[name="schedule_mode"]').forEach(radio => {
+    radio.addEventListener('change', function() {
+        document.getElementById('customSchedulePanel').style.display = this.value === 'custom' ? 'block' : 'none'
+    })
+})
+
+loadDevice()
+</script>
+
+<style>
+input, select {
+    padding: 5px;
+    margin: 5px 0;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+th, td {
+    border: 1px solid #ddd;
+    padding: 8px;
+    text-align: left;
+}
+button {
+    padding: 5px 10px;
+    cursor: pointer;
+}
+</style>
+
+{% endblock %}

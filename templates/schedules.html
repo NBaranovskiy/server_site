@@ -1,0 +1,151 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<h1>📅 Расписание работы устройств</h1>
+
+<div style="margin-bottom: 20px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+    <label style="font-size: 16px;"><strong>Выберите устройство:</strong></label><br><br>
+    <select id="deviceSelect" onchange="loadSchedule()" style="width: 100%; max-width: 400px; padding: 10px; font-size: 16px; border-radius: 5px;">
+        <option value="">-- Загрузка устройств --</option>
+    </select>
+</div>
+
+<div id="scheduleEditor" style="display: none;">
+    <div style="margin-bottom: 20px; background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+        <label style="font-size: 16px; cursor: pointer;">
+            <input type="checkbox" id="workBySchedule" style="transform: scale(1.3); margin-right: 10px;">
+            <strong>С расписанием работ</strong> (Считать выработку и простои только в рамках графика)
+        </label>
+    </div>
+
+    <div style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+        <h3>График смен по дням недели</h3>
+        <table style="width: 100%; border-collapse: collapse; margin-top: 15px;">
+            <thead style="background: #1f2d3d; color: white;">
+                <tr>
+                    <th style="padding: 12px;">День</th>
+                    <th style="padding: 12px;">Начало смены</th>
+                    <th style="padding: 12px;">Конец смены</th>
+                    <th style="padding: 12px;">Рабочий день</th>
+                </tr>
+            </thead>
+            <tbody id="scheduleBody"></tbody>
+        </table>
+
+        <div style="margin-top: 20px;">
+            <button onclick="saveScheduleData()" style="background: #28a745; color: white; border: none; padding: 10px 20px; font-size: 16px; border-radius: 5px; cursor: pointer;">
+                💾 Сохранить настройки
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentDeviceId = null;
+let currentDeviceData = null;
+const WEEK_DAYS = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
+
+// 1. Загружаем список устройств
+fetch('/api/devices')
+    .then(r => r.json())
+    .then(devices => {
+        const select = document.getElementById('deviceSelect');
+        select.innerHTML = '<option value="">-- Выберите устройство --</option>';
+        devices.forEach(d => {
+            select.innerHTML += `<option value="${d.id}">${d.name || 'Устройство'} (ID ${d.id})</option>`;
+        });
+    });
+
+// 2. Загружаем данные конкретного устройства
+function loadSchedule() {
+    currentDeviceId = document.getElementById('deviceSelect').value;
+    if (!currentDeviceId) {
+        document.getElementById('scheduleEditor').style.display = 'none';
+        return;
+    }
+
+    // Загружаем настройки флага
+    fetch(`/api/device/${currentDeviceId}`)
+        .then(r => r.json())
+        .then(dev => {
+            currentDeviceData = dev;
+            document.getElementById('workBySchedule').checked = dev.work_by_schedule;
+        });
+
+    // Загружаем расписание
+    fetch(`/api/device/${currentDeviceId}/schedule`)
+        .then(r => r.json())
+        .then(schedules => {
+            renderScheduleTable(schedules);
+            document.getElementById('scheduleEditor').style.display = 'block';
+        });
+}
+
+function renderScheduleTable(schedules) {
+    let html = '';
+    for (let i = 0; i < 7; i++) {
+        // Ищем существующую настройку или задаем по умолчанию (Пн-Пт 9-18, Сб-Вс выходные)
+        let sch = schedules.find(s => s.day_of_week === i) || {
+            start_time: '09:00', 
+            end_time: '18:00', 
+            is_active: i < 5 // Пн-Пт активны по умолчанию
+        };
+
+        html += `
+            <tr style="border-bottom: 1px solid #eee; background: ${sch.is_active ? '#ffffff' : '#f8f9fa'};">
+                <td style="padding: 10px;"><strong>${WEEK_DAYS[i]}</strong></td>
+                <td style="padding: 10px;"><input type="time" id="start_${i}" value="${sch.start_time}" style="padding: 5px;" ${!sch.is_active ? 'disabled' : ''}></td>
+                <td style="padding: 10px;"><input type="time" id="end_${i}" value="${sch.end_time}" style="padding: 5px;" ${!sch.is_active ? 'disabled' : ''}></td>
+                <td style="padding: 10px;"><input type="checkbox" id="active_${i}" ${sch.is_active ? 'checked' : ''} onchange="toggleDay(${i})" style="transform: scale(1.2);"></td>
+            </tr>
+        `;
+    }
+    document.getElementById('scheduleBody').innerHTML = html;
+}
+
+function toggleDay(dayIdx) {
+    const isActive = document.getElementById(`active_${dayIdx}`).checked;
+    document.getElementById(`start_${dayIdx}`).disabled = !isActive;
+    document.getElementById(`end_${dayIdx}`).disabled = !isActive;
+}
+
+// 3. Сохраняем флаг и расписание на бэкенд
+function saveScheduleData() {
+    const workBySchedule = document.getElementById('workBySchedule').checked;
+    currentDeviceData.work_by_schedule = workBySchedule;
+
+    // Сохраняем флаг устройства
+    const p1 = fetch(`/api/device/${currentDeviceId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(currentDeviceData)
+    });
+
+    // Собираем расписание
+    const schedulePayload = [];
+    for (let i = 0; i < 7; i++) {
+        schedulePayload.push({
+            day_of_week: i,
+            start_time: document.getElementById(`start_${i}`).value,
+            end_time: document.getElementById(`end_${i}`).value,
+            is_active: document.getElementById(`active_${i}`).checked
+        });
+    }
+
+    // Сохраняем дни недели
+    const p2 = fetch(`/api/device/${currentDeviceId}/schedule`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(schedulePayload)
+    });
+
+    Promise.all([p1, p2]).then(() => {
+        alert('✅ Расписание и настройки успешно сохранены!');
+    }).catch(err => {
+        alert('❌ Ошибка при сохранении');
+        console.error(err);
+    });
+}
+</script>
+
+{% endblock %}

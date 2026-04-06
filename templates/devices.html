@@ -1,0 +1,76 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<h1>📡 Устройства</h1>
+
+<button class="btn btn-success" onclick="create()" style="margin-bottom: 15px; padding: 10px;">➕ Добавить устройство</button>
+
+<table class="table table-striped" style="background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+    <thead style="background: #1f2d3d; color: white;">
+        <tr>
+            <th>ID</th>
+            <th>Название</th>
+            <th>Период (с)</th>
+            <th>Действия</th>
+        </tr>
+    </thead>
+    <tbody id="devices"></tbody>
+</table>
+
+<script>
+function load(){
+    fetch('/api/devices')
+    .then(r => r.json())
+    .then(data => {
+        let html = ""
+        data.forEach(d => {
+            html += `
+            <tr>
+                <td><strong>${d.id}</strong></td>
+                <td>${escapeHtml(d.name)}</td>
+                <td>${d.period || 5} сек.</td>
+                <td>
+                    <button class="btn btn-info" onclick="openDevice(${d.id})">⚙️ Настроить</button>
+                    <button class="btn btn-danger" onclick="del(${d.id})">🗑 Удалить</button>
+                </td>
+            </tr>
+            `
+        })
+        document.getElementById("devices").innerHTML = html
+    })
+    .catch(err => console.error('Ошибка загрузки:', err))
+}
+
+function openDevice(id) { location.href = "/devices/" + id }
+function create() { location.href = "/devices/new" }
+
+function del(id){
+    if(confirm('Точно удалить устройство и ВСЕ его данные?')){
+        fetch(`/api/device/${id}`, {method:'DELETE'})
+        .then(response => {
+            if(response.ok) load()
+            else alert('Ошибка при удалении')
+        })
+    }
+}
+
+function escapeHtml(text) {
+    if(!text) return '';
+    return String(text).replace(/[&<>]/g, function(m) {
+        return {'&': '&amp;', '<': '&lt;', '>': '&gt;'}[m];
+    });
+}
+
+load()
+</script>
+
+<style>
+.btn { padding: 8px 12px; cursor: pointer; border: none; border-radius: 5px; font-weight: bold; }
+.btn-info { background-color: #3e95cd; color: white; }
+.btn-danger { background-color: #dc3545; color: white; }
+.btn-success { background-color: #28a745; color: white; }
+.btn:hover { opacity: 0.8; }
+table th, table td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+</style>
+
+{% endblock %}
