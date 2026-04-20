@@ -114,6 +114,17 @@ def init_db():
         FOREIGN KEY (channel_id) REFERENCES channels (id) ON DELETE CASCADE
     )
     """)
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS system_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            device_id INTEGER,
+            uptime INTEGER,
+            cpu_temp REAL,
+            v_ram REAL,
+            version TEXT,
+            time INTEGER
+        )
+        """)
 
     # Статусы
     c.execute("INSERT OR IGNORE INTO statuses VALUES (1,'Работа','green')")

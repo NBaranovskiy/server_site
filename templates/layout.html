@@ -8,13 +8,17 @@
     <!-- ОСНОВНОЙ СКРИПТ ГРАФИКОВ -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-    <!-- ДОПОЛНИТЕЛЬНЫЕ ПЛАГИНЫ ДЛЯ ЗУМА (ПРИБЛИЖЕНИЯ) И ПЕРЕТАСКИВАНИЯ -->
+    <!-- ПЛАГИНЫ ДЛЯ ВРЕМЕНИ (LUXON) -->
+    <script src="https://cdn.jsdelivr.net/npm/luxon@3"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@1"></script>
+
+    <!-- ПЛАГИНЫ ДЛЯ ЗУМА И ПЕРЕТАСКИВАНИЯ -->
     <script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
 </head>
 <body>
 
-    <!-- ЕДИНСТВЕННОЕ БОКОВОЕ МЕНЮ -->
+    <!-- БОКОВОЕ МЕНЮ -->
     <div class="sidebar">
         <h2>⚙ IoT</h2>
         <a href="/">Дашборд</a>
@@ -23,7 +27,7 @@
         <a href="/report">Отчёты</a>
     </div>
 
-    <!-- ЗДЕСЬ ОТОБРАЖАЮТСЯ ВСЕ СТРАНИЦЫ -->
+    <!-- КОНТЕНТ -->
     <div class="main">
         {% block content %}{% endblock %}
     </div>

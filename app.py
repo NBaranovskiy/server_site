@@ -17,8 +17,8 @@ def create_app():
     init_db()
 
     app.register_blueprint(web_bp)
-    app.register_blueprint(api_bp)
-    app.register_blueprint(data_bp)
+    app.register_blueprint(api_bp, url_prefix="/api")  # ← api_bp тоже лучше с префиксом
+    app.register_blueprint(data_bp, url_prefix="/api")  # ← ВОТ ЭТО ГЛАВНОЕ ИСПРАВЛЕНИЕ
 
     # ГЛОБАЛЬНАЯ ЗАЩИТА: Срабатывает перед каждым запросом ко всему сайту
     @app.before_request

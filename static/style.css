@@ -93,3 +93,28 @@ td, th {
     padding: 10px;
     border-bottom: 1px solid #eee;
 }
+.sys-info {
+    font-size: 11px;
+    color: #666;
+    display: flex;
+    gap: 10px;
+    background: #f8f9fa;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid #eee;
+}
+
+.sys-info span {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.btn-zoom {
+    padding: 4px 10px;
+    cursor: pointer;
+    background: #e2e8f0;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    font-size: 11px;
+}

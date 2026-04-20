@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify
-from db import get_conn
+from server.db import get_conn
 
 devices_bp = Blueprint("devices", __name__, url_prefix="/api/devices")
 
